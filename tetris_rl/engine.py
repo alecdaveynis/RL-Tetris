@@ -85,6 +85,22 @@ def get_shape(piece: PieceType, rotation: int) -> Tuple[Tuple[int, int], ...]:
     return _SHAPES[piece][rotation % 4]
 
 
+# Precomputed per (piece, rotation): (drs, dcs, min_dc, max_dc, min_dr) used by the
+# fast landing computation below. Pure function of _SHAPES.
+_SHAPE_ARR: dict[Tuple[int, int], Tuple[np.ndarray, np.ndarray, int, int, int]] = {}
+for _p, _rots in _SHAPES.items():
+    for _r, _cells in enumerate(_rots):
+        _drs = np.array([dr for dr, _ in _cells], dtype=np.int64)
+        _dcs = np.array([dc for _, dc in _cells], dtype=np.int64)
+        _SHAPE_ARR[(int(_p), _r)] = (_drs, _dcs, int(_dcs.min()), int(_dcs.max()), int(_drs.min()))
+
+
+def top_filled_rows(board: np.ndarray) -> np.ndarray:
+    """Row index of the highest filled cell per column (board height if empty)."""
+    filled = board != 0
+    return np.where(filled.any(axis=0), filled.argmax(axis=0), board.shape[0])
+
+
 def shape_width(cells: Sequence[Tuple[int, int]]) -> int:
     return max(c for _, c in cells) - min(c for _, c in cells) + 1
 
@@ -188,38 +204,27 @@ class TetrisEngine:
         rotation: int,
         col: int,
         board: Optional[np.ndarray] = None,
+        top: Optional[np.ndarray] = None,
     ) -> Optional[int]:
         """
         Return the landing row for a piece at (rotation, col), or None if illegal.
 
-        Starts from above the board and drops until collision.
+        The piece falls straight down from above the board, so it stops on the
+        highest filled cell (or the floor) of the columns it occupies:
+        landing = min over cells (top[col + dc] - 1 - dr). This is exactly what
+        the original row-by-row drop computed (see tests/test_engine_fast.py,
+        which checks it against that reference implementation); a landing row
+        with cells above the board is returned as-is and rejected by
+        ``is_valid_placement``. ``top`` = ``top_filled_rows(board)`` may be passed
+        in to avoid recomputing it.
         """
-        b = self.board if board is None else board
-        cells0 = self.cells_at(piece, rotation, 0, col)
-        # Origin column must keep all cells in horizontal bounds for some row.
-        for _, c in cells0:
-            if c < 0 or c >= self.width:
-                return None
-
-        row = -max(dr for dr, _ in get_shape(piece, rotation))  # start fully above
-        # Ensure we start from a non-colliding position above the stack.
-        while self.collides(self.cells_at(piece, rotation, row, col), b):
-            row -= 1
-            if row < -4:
-                return None
-
-        while True:
-            next_row = row + 1
-            if self.collides(self.cells_at(piece, rotation, next_row, col), b):
-                # Landing row must place at least one cell on the visible board
-                # without colliding; if all cells are above board and blocked, fail.
-                final = self.cells_at(piece, rotation, row, col)
-                if self.collides(final, b):
-                    return None
-                return row
-            row = next_row
-            if row > self.height:
-                return None
+        drs, dcs, min_dc, max_dc, _ = _SHAPE_ARR[(int(piece), rotation % 4)]
+        if col + min_dc < 0 or col + max_dc >= self.width:
+            return None
+        if top is None:
+            b = self.board if board is None else board
+            top = top_filled_rows(b)
+        return int(np.min(top[col + dcs] - 1 - drs))
 
     def is_valid_placement(
         self,
@@ -231,40 +236,47 @@ class TetrisEngine:
         landing = self.hard_drop_row(piece, rotation, col, board)
         if landing is None:
             return False
-        cells = self.cells_at(piece, rotation, landing, col)
         # Top-out: any cell locked above the visible board means game over on lock,
         # but the placement itself can still be "attempted". For legal enumeration
         # we allow placements that fit entirely on the board after drop.
-        return all(r >= 0 for r, _ in cells)
+        return landing + _SHAPE_ARR[(int(piece), rotation % 4)][4] >= 0
 
     def enumerate_placements(
         self,
         piece: Optional[PieceType] = None,
         board: Optional[np.ndarray] = None,
     ) -> List[Placement]:
-        """Enumerate all legal hard-drop placements for a piece on a board."""
+        """Enumerate all legal hard-drop placements for a piece on a board.
+
+        The last result is memoised on (piece, board bytes), so the engine's own
+        game-over check and the environment's legal-set refresh share one pass.
+        """
         p = self.current_piece if piece is None else piece
+        b = self.board if board is None else board
+        key = (int(p), b.shape, b.tobytes())
+        cache = getattr(self, "_enum_cache", None)
+        if cache is not None and cache[0] == key:
+            return list(cache[1])
+        top = top_filled_rows(b)
         placements: List[Placement] = []
         seen: set[Tuple[Tuple[int, int], ...]] = set()
 
         # O piece has identical rotations; I/S/Z have period 2 — still try 0..3
         # and dedupe by resulting locked cell set.
         for rot in range(4):
-            shape = get_shape(p, rot)
-            min_c = shape_min_col(shape)
-            max_c = max(c for _, c in shape)
+            drs, dcs, min_c, max_c, min_dr = _SHAPE_ARR[(int(p), rot)]
             # column is the origin col such that cells = (row+dr, col+dc)
             for col in range(-min_c, self.width - max_c):
-                if not self.is_valid_placement(p, rot, col, board):
+                landing = int(np.min(top[col + dcs] - 1 - drs))
+                if landing + min_dr < 0:
                     continue
-                landing = self.hard_drop_row(p, rot, col, board)
-                assert landing is not None
-                cells = tuple(sorted(self.cells_at(p, rot, landing, col)))
+                cells = tuple(sorted(zip((landing + drs).tolist(), (col + dcs).tolist())))
                 if cells in seen:
                     continue
                 seen.add(cells)
                 placements.append(Placement(rotation=rot, column=col, piece=p))
-        return placements
+        self._enum_cache = (key, placements)
+        return list(placements)
 
     def simulate_placement(
         self,
@@ -281,13 +293,12 @@ class TetrisEngine:
         landing = self.hard_drop_row(placement.piece, placement.rotation, placement.column, b)
         if landing is None:
             raise ValueError(f"Illegal placement: {placement}")
-        cells = self.cells_at(placement.piece, placement.rotation, landing, placement.column)
-        for r, c in cells:
-            if r < 0:
-                # Would lock above board — treat as top-out board (unchanged cells)
-                # Caller should detect game over separately.
-                continue
-            b[r, c] = int(placement.piece) + 1
+        drs, dcs, _, _, _ = _SHAPE_ARR[(int(placement.piece), placement.rotation % 4)]
+        rows, cols = landing + drs, placement.column + dcs
+        # Cells that would lock above the board are dropped (top-out board);
+        # callers detect game over separately.
+        keep = rows >= 0
+        b[rows[keep], cols[keep]] = int(placement.piece) + 1
         cleared, b = clear_lines(b)
         score_gained = LINE_SCORES.get(cleared, 0)
         return b, cleared, score_gained
@@ -312,8 +323,8 @@ class TetrisEngine:
                 pieces_placed=self.pieces_placed,
             )
 
-        for r, c in cells:
-            self.board[r, c] = int(placement.piece) + 1
+        drs, dcs, _, _, _ = _SHAPE_ARR[(int(placement.piece), placement.rotation % 4)]
+        self.board[landing + drs, placement.column + dcs] = int(placement.piece) + 1
 
         cleared, self.board = clear_lines(self.board)
         score_gained = LINE_SCORES.get(cleared, 0)
@@ -339,26 +350,17 @@ class TetrisEngine:
 
     def column_heights(self, board: Optional[np.ndarray] = None) -> np.ndarray:
         b = self.board if board is None else board
-        heights = np.zeros(self.width, dtype=np.int32)
-        for c in range(self.width):
-            col = b[:, c]
-            filled = np.where(col != 0)[0]
-            if len(filled) == 0:
-                heights[c] = 0
-            else:
-                heights[c] = self.height - int(filled[0])
-        return heights
+        return (b.shape[0] - top_filled_rows(b)).astype(np.int32)
 
 
 def clear_lines(board: np.ndarray) -> Tuple[int, np.ndarray]:
     """Clear full rows; return (num_cleared, new_board)."""
-    h, w = board.shape
-    keep = [r for r in range(h) if not np.all(board[r] != 0)]
-    cleared = h - len(keep)
+    full = (board != 0).all(axis=1)
+    cleared = int(full.sum())
     if cleared == 0:
         return 0, board
     new_board = np.zeros_like(board)
-    new_board[cleared:] = board[keep]
+    new_board[cleared:] = board[~full]
     return cleared, new_board
 
 

@@ -16,16 +16,9 @@ from tetris_rl.engine import BOARD_HEIGHT, BOARD_WIDTH, PieceType, Placement, Te
 
 def count_holes(board: np.ndarray) -> int:
     """Empty cells with at least one filled cell above them in the same column."""
-    h, w = board.shape
-    holes = 0
-    for c in range(w):
-        block_seen = False
-        for r in range(h):
-            if board[r, c] != 0:
-                block_seen = True
-            elif block_seen:
-                holes += 1
-    return holes
+    filled = board != 0
+    covered = np.logical_or.accumulate(filled, axis=0)
+    return int(np.count_nonzero(covered & ~filled))
 
 
 def bumpiness(heights: np.ndarray) -> int:
@@ -54,15 +47,10 @@ def board_metrics(board: np.ndarray) -> dict:
 
 
 def _column_heights(board: np.ndarray) -> np.ndarray:
-    h, w = board.shape
-    heights = np.zeros(w, dtype=np.float32)
-    for c in range(w):
-        filled = np.where(board[:, c] != 0)[0]
-        if len(filled) == 0:
-            heights[c] = 0.0
-        else:
-            heights[c] = float(h - int(filled[0]))
-    return heights
+    h = board.shape[0]
+    filled = board != 0
+    top = np.where(filled.any(axis=0), filled.argmax(axis=0), h)
+    return (h - top).astype(np.float32)
 
 
 def one_hot_piece(piece: PieceType, n: int = 7) -> np.ndarray:
@@ -122,6 +110,7 @@ def state_action_features(
     engine: TetrisEngine,
     placement: Placement,
     board: Optional[np.ndarray] = None,
+    before: Optional[dict] = None,
 ) -> np.ndarray:
     """
     Features for a candidate placement (resulting board + piece info).
@@ -135,8 +124,10 @@ def state_action_features(
     h, w = new_board.shape
     heights = metrics["heights"] / float(h)
 
-    # Delta features help the network compare before/after.
-    before = board_metrics(b)
+    # Delta features help the network compare before/after. ``before`` (the
+    # metrics of ``b``) may be passed in by batch callers to avoid recomputation.
+    if before is None:
+        before = board_metrics(b)
 
     parts = [
         (new_board != 0).astype(np.float32).ravel(),
@@ -172,4 +163,6 @@ def placement_feature_batch(
     """Stack state-action features for a list of placements. Shape (N, F)."""
     if not placements:
         return np.zeros((0, state_action_feature_size(engine.width, engine.height)), dtype=np.float32)
-    return np.stack([state_action_features(engine, p, board) for p in placements], axis=0)
+    b = engine.board if board is None else board
+    before = board_metrics(b)
+    return np.stack([state_action_features(engine, p, b, before) for p in placements], axis=0)
