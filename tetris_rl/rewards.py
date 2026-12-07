@@ -53,7 +53,7 @@ class LegacyRewardConfig(RewardConfig):
 @dataclass
 class HeuristicAlignedRewardConfig(RewardConfig):
     """
-    One-step Dellacherie weights used by HeuristicAgent, applied to *deltas*.
+    One-step weights of the 4-feature HeuristicAgent, applied to *deltas*.
 
     For a shared previous board, greedy ranking of
         0.76*lines - 0.51*height_after - 0.36*holes_after - 0.18*bump_after
@@ -101,7 +101,7 @@ def reward_config_from_name(name: str) -> RewardConfig:
         return RewardConfig()
     if key in ("legacy", "original"):
         return LegacyRewardConfig()
-    if key in ("heuristic", "heuristic_aligned", "dellacherie"):
+    if key in ("heuristic", "heuristic_aligned", "dellacherie"):  # "dellacherie": legacy alias
         return HeuristicAlignedRewardConfig()
     if key in ("score", "score_aligned"):
         return ScoreRewardConfig()

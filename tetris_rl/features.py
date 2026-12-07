@@ -35,7 +35,7 @@ def max_height(heights: np.ndarray) -> int:
 
 
 def board_metrics(board: np.ndarray) -> dict:
-    """Compute standard Dellacherie-style board metrics."""
+    """Compute standard board metrics (heights, aggregate height, holes, bumpiness, ...)."""
     engine_heights = _column_heights(board)
     return {
         "heights": engine_heights,

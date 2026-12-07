@@ -53,14 +53,15 @@ HEURISTIC_VAL = 21_422.0  # heuristic on the validation seeds (500-piece cap); s
 
 
 def _load(res: Path):
-    ab = {r["agent"]: r for r in json.loads((res / "ab_comparison/comparison_summary.json").read_text())}
+    ab_path = res / "ab_comparison/comparison_summary.json"
+    ab = {r["agent"]: r for r in json.loads(ab_path.read_text())} if ab_path.is_file() else None
     sbf = json.loads((res / "exp_imitreg/analysis/analysis.json").read_text())["start_best_final"]
     arms: dict[str, dict[int, dict]] = {}
     for key, v in sbf.items():
         arm, seed = key.split("/")
         arms.setdefault(arm, {})[int(seed.replace("seed", ""))] = v
     clone_topout = {}
-    for seed in (42, 43):
+    for seed in sorted(arms["B_lam0"]):
         with open(res / f"exp_imitreg/B_lam0/seed{seed}/eval_metrics.csv") as f:
             row = next(csv.DictReader(f))
         clone_topout[seed] = float(row["top_out_rate"])
@@ -107,7 +108,7 @@ def results_overview(res: Path, out: Path):
            fontsize=9, color=MUTED)
 
     def stats(arm, key):
-        d = [arms[arm][s][key] for s in (42, 43)]
+        d = [arms[arm][s][key] for s in sorted(arms["B_lam0"])]
         return float(np.mean(d)), d
 
     clone, clone_d = stats("B_lam0", "start")
@@ -138,15 +139,15 @@ def imitation_tradeoff(res: Path, out: Path):
         means, dots = [], []
         for ak in arm_keys:
             if ak is None:
-                d = start_override if start_override else [arms["B_lam0"][s][start_key] for s in (42, 43)]
+                d = start_override if start_override else [arms["B_lam0"][s][start_key] for s in sorted(arms["B_lam0"])]
             else:
-                d = [arms[ak][s][final_key] for s in (42, 43)]
+                d = [arms[ak][s][final_key] for s in sorted(arms["B_lam0"])]
             dots.append(d)
             means.append(float(np.mean(d)))
         x = np.arange(4)
         ax.bar(x, means, color=cols, width=0.62, zorder=2)
         for xi, d, m in zip(x, dots, means):
-            ax.scatter([xi - 0.07, xi + 0.07], d, s=26, color="white", edgecolor=INK, lw=1.1, zorder=4)
+            ax.scatter(xi + np.linspace(-0.04, 0.04, len(d)) * (len(d) - 1), d, s=26, color="white", edgecolor=INK, lw=1.1, zorder=4)
             ax.text(xi, max(d + [m]) + max(means) * 0.05, fmt(m), ha="center", fontsize=11, fontweight="bold")
         ax.set_xticks(x, names, fontsize=11)
         ax.set_title(title, loc="left", fontsize=13, fontweight="bold")
@@ -156,7 +157,7 @@ def imitation_tradeoff(res: Path, out: Path):
 
     panel(a, "start_hs_top1", "final_hs_top1", None, lambda v: f"{v:.2f}",
           "Agreement with the heuristic", "top-1 agreement")
-    panel(b, None, "final_top_out", [clone_topout[42], clone_topout[43]], lambda v: f"{v:.0%}",
+    panel(b, None, "final_top_out", [clone_topout[s] for s in sorted(clone_topout)], lambda v: f"{v:.0%}",
           "Games that top out before 500 pieces", "top-out rate")
     b.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
     fig.suptitle("What the imitation loss protects (after 10k RL steps)", x=0.01, ha="left",
@@ -183,9 +184,9 @@ def training_pipeline(out: Path, res: Optional[Path] = None):
         ax.add_patch(FancyArrowPatch(p0, p1, arrowstyle="-|>", mutation_scale=14, lw=lw, color=color,
                                      connectionstyle=f"arc3,rad={rad}", shrinkA=0, shrinkB=0))
 
-    ax.text(2, 41, "Training recipe behind the best agent", fontsize=16, fontweight="bold", ha="left")
+    ax.text(2, 41, "Training recipe: clone the heuristic, then imitation-regularized Double DQN", fontsize=16, fontweight="bold", ha="left")
     y0, h = 14, 20
-    box(2, y0, 26, h, "Heuristic", ["hand-tuned weights:", "lines, height,", "holes, bumpiness"], C_HEUR)
+    box(2, y0, 26, h, "Heuristic", ["4-feature linear eval:", "lines, height,", "holes, bumpiness"], C_HEUR)
     box(36, y0, 26, h, "Expert demos", ["25,000 decisions", "50 games", "(seeds 300000+)"], C_HEUR)
     box(70, y0, 26, h, "Behaviour clone", ["3,000 supervised steps", "cross-entropy over", "legal placements"], C_CLONE)
     box(104, y0, 39, h, "Double DQN fine-tune", ["10,000 RL steps, ε = 0.05", "L = L_TD + λ · L_imitation", "λ = 0.1 works best"], C_L01,
@@ -197,10 +198,22 @@ def training_pipeline(out: Path, res: Optional[Path] = None):
     ax.text(86, 1.2, "same demos stay in the loss for all of RL (persistent imitation term)",
             ha="center", fontsize=10, color=C_HEUR, style="italic")
 
+    test_js = REPO_ROOT / "docs" / "results" / "test_evaluation_summary.json"
+    if test_js.is_file():  # held-out test means (validation-selected checkpoints), 500-piece cap
+        t = json.loads(test_js.read_text())["500"]
+        if "clone" in t and "lam0.1" in t:
+            c, r = t["clone"]["mean_score"], t["lam0.1"]["mean_score"]
+            ax.text(83, y0 + h + 3.6, f"clone ≈ {c:,.0f}", ha="center", fontsize=11, fontweight="bold", color=C_CLONE)
+            ax.text(123.5, y0 + h + 3.6, f"≈ {r:,.0f}  (+{(r / c - 1):.0%})", ha="center", fontsize=11,
+                    fontweight="bold", color=C_L01)
+            ax.text(103, y0 + h + 0.8, "mean score on 200 held-out test games (4 seeds)", ha="center",
+                    fontsize=9, color=MUTED)
+            _save(fig, out, "training_pipeline")
+            return
     ab, arms, _ = _load(res) if res else (None, None, None)
     if arms:
-        c = np.mean([arms["B_lam0"][s]["start"] for s in (42, 43)])
-        r = np.mean([arms["C_lam0.1"][s]["final"] for s in (42, 43)])
+        c = np.mean([arms["B_lam0"][s]["start"] for s in sorted(arms["B_lam0"])])
+        r = np.mean([arms["C_lam0.1"][s]["final"] for s in sorted(arms["B_lam0"])])
         ax.text(83, y0 + h + 3.6, f"clone ≈ {c:,.0f}", ha="center", fontsize=11, fontweight="bold", color=C_CLONE)
         ax.text(123.5, y0 + h + 3.6, f"≈ {r:,.0f}  (+{(r / c - 1):.0%})", ha="center", fontsize=11,
                 fontweight="bold", color=C_L01)
@@ -213,10 +226,13 @@ def main(argv: Optional[list[str]] = None) -> None:
     ap.add_argument("--out-dir", default=str(REPO_ROOT / "docs/images"))
     args = ap.parse_args(argv)
     res, out = Path(args.results_dir), Path(args.out_dir)
-    results_overview(res, out)
+    if (res / "ab_comparison/comparison_summary.json").is_file():
+        results_overview(res, out)
+    else:  # superseded by docs/images/test_score_distributions.png (scripts/run_test_evaluation.py)
+        print("skipping results_overview: results/ab_comparison/comparison_summary.json not found")
     imitation_tradeoff(res, out)
     training_pipeline(out, res)
-    print("wrote results_overview, imitation_tradeoff, training_pipeline (.png/.svg) to", out)
+    print("wrote imitation_tradeoff, training_pipeline (.png/.svg) to", out)
 
 
 if __name__ == "__main__":

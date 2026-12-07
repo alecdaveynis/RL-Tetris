@@ -39,7 +39,7 @@ _V1_SCALARS = BOARD_HEIGHT * BOARD_WIDTH + 7 + 7 + BOARD_WIDTH
 
 def heuristic_scores_from_features(feats: np.ndarray) -> np.ndarray:
     """
-    Recover the Dellacherie heuristic score of each candidate placement from
+    Recover the 4-feature heuristic score of each candidate placement from
     its state-action feature row (exact: metrics are stored as int/200).
 
     v1 scalar block (see features.state_action_features), at fixed indices

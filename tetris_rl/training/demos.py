@@ -1,7 +1,7 @@
 """
 Heuristic demonstrations and behaviour-cloning pretraining.
 
-Demonstrations are produced by the Dellacherie heuristic on seeds disjoint
+Demonstrations are produced by the 4-feature heuristic (HeuristicAgent) on seeds disjoint
 from training / validation / diagnostic / test seeds. Each decision stores
 the full legal-action feature set, so demo transitions are directly usable
 as replay-buffer entries (state_action, reward, next legal-action set,

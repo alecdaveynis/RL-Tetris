@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Fresh-init experiment: default delta rewards vs heuristic-aligned Dellacherie weights.
+Fresh-init experiment: default delta rewards vs heuristic-aligned (HeuristicAgent) weights.
 
 Does not write to models/frozen or models/improved.
 """

@@ -26,6 +26,11 @@ models/exp_*/
 models/backup_*/
 models/frozen/
 results/**
+# Any new checkpoint, replay buffer or demo set (files already tracked stay tracked)
+models/**/*.pt
+*.pth
+*.ckpt
+*.npz
 !models/.gitkeep
 !results/.gitkeep
 

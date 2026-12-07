@@ -1,8 +1,12 @@
 """
-Heuristic baseline using Dellacherie-style weighted board evaluation.
+Heuristic baseline: greedy one-piece linear board evaluation.
 
 Evaluates each legal placement by simulating the resulting board and scoring
-a linear combination of lines cleared, aggregate height, holes, and bumpiness.
+a linear combination of four features: lines cleared, aggregate height, holes,
+and bumpiness. The default weights (0.76, -0.51, -0.36, -0.18) are the widely
+used genetic-algorithm-tuned values from Yiyuan Lee's "Tetris AI" write-up;
+this is not Dellacherie's six-feature evaluation (no landing height, row/column
+transitions or wells).
 """
 
 from __future__ import annotations

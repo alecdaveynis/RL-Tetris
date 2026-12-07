@@ -90,7 +90,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         type=str,
         default=None,
         choices=["delta", "legacy", "heuristic_aligned", "score"],
-        help="Override reward shaping. heuristic_aligned uses Dellacherie weights; "
+        help="Override reward shaping. heuristic_aligned uses the HeuristicAgent weights; "
         "score = line reward proportional to engine score + softened height penalty.",
     )
     p.add_argument("--feature-set", type=str, default="v1", choices=["v1", "v2"],
