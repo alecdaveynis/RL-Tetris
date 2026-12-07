@@ -1,0 +1,129 @@
+[
+ {
+  "name": "b_score_reward",
+  "kind": "dqn",
+  "path": "models/exp_score/reward/lam/seed42/dqn_best.pt",
+  "train_seed": 42,
+  "done": "results/exp_score/reward/lam/seed42/run_summary.json"
+ },
+ {
+  "name": "b_score_features",
+  "kind": "dqn",
+  "path": "models/exp_score/features/lam/seed42/dqn_best.pt",
+  "train_seed": 42,
+  "done": "results/exp_score/features/lam/seed42/run_summary.json"
+ },
+ {
+  "name": "b_score_both",
+  "kind": "dqn",
+  "path": "models/exp_score/both/lam/seed42/dqn_best.pt",
+  "train_seed": 42,
+  "done": "results/exp_score/both/lam/seed42/run_summary.json"
+ },
+ {
+  "name": "b_score_both",
+  "kind": "dqn",
+  "path": "models/exp_score/both/lam/seed43/dqn_best.pt",
+  "train_seed": 43,
+  "done": "results/exp_score/both/lam/seed43/run_summary.json"
+ },
+ {
+  "name": "b_score_both",
+  "kind": "dqn",
+  "path": "models/exp_score/both/lam/seed44/dqn_best.pt",
+  "train_seed": 44,
+  "done": "results/exp_score/both/lam/seed44/run_summary.json"
+ },
+ {
+  "name": "b_score_both",
+  "kind": "dqn",
+  "path": "models/exp_score/both/lam/seed45/dqn_best.pt",
+  "train_seed": 45,
+  "done": "results/exp_score/both/lam/seed45/run_summary.json"
+ },
+ {
+  "name": "b_score_reward",
+  "kind": "dqn",
+  "path": "models/exp_score/reward/lam/seed43/dqn_best.pt",
+  "train_seed": 43,
+  "done": "results/exp_score/reward/lam/seed43/run_summary.json"
+ },
+ {
+  "name": "b_score_features",
+  "kind": "dqn",
+  "path": "models/exp_score/features/lam/seed43/dqn_best.pt",
+  "train_seed": 43,
+  "done": "results/exp_score/features/lam/seed43/run_summary.json"
+ },
+ {
+  "name": "b_tuned_heuristic",
+  "kind": "tuned-heuristic",
+  "path": "docs/results/cem_tuned_weights.json"
+ },
+ {
+  "name": "b_la_tuned_heuristic",
+  "kind": "lookahead-heuristic",
+  "path": "docs/results/cem_tuned_weights.json",
+  "n_games": 100,
+  "n_games_long": 20
+ },
+ {
+  "name": "b_tuned_clone",
+  "kind": "dqn",
+  "path": "models/exp_score_tuned/both/bc/seed42/dqn_best.pt",
+  "train_seed": 42
+ },
+ {
+  "name": "b_tuned_pipeline",
+  "kind": "dqn",
+  "path": "models/exp_score_tuned/both/lam/seed42/dqn_best.pt",
+  "train_seed": 42,
+  "done": "results/exp_score_tuned/both/lam/seed42/run_summary.json"
+ },
+ {
+  "name": "b_tuned_pipeline_lam1",
+  "kind": "dqn",
+  "path": "models/exp_score_tuned_lam1/both/lam/seed42/dqn_best.pt",
+  "train_seed": 42,
+  "done": "results/exp_score_tuned_lam1/both/lam/seed42/run_summary.json"
+ },
+ {
+  "name": "b_la_heuristic",
+  "kind": "lookahead-heuristic",
+  "path": null,
+  "n_games": 100,
+  "n_games_long": 20
+ },
+ {
+  "name": "b_la_lam0.1",
+  "kind": "lookahead-dqn",
+  "path": "models/exp_imitreg/C_lam0.1/seed42/dqn_best.pt@delta",
+  "train_seed": 42,
+  "n_games": 100,
+  "n_games_long": 20
+ },
+ {
+  "name": "b_la_lam0.1",
+  "kind": "lookahead-dqn",
+  "path": "models/exp_imitreg/C_lam0.1/seed43/dqn_best.pt@delta",
+  "train_seed": 43,
+  "n_games": 100,
+  "n_games_long": 20
+ },
+ {
+  "name": "b_best_la",
+  "kind": "lookahead-dqn",
+  "path": "models/exp_score/both/lam/seed42/dqn_best.pt@score",
+  "train_seed": 42,
+  "n_games": 100,
+  "n_games_long": 20
+ },
+ {
+  "name": "b_best_la",
+  "kind": "lookahead-dqn",
+  "path": "models/exp_score/both/lam/seed43/dqn_best.pt@score",
+  "train_seed": 43,
+  "n_games": 100,
+  "n_games_long": 20
+ }
+]

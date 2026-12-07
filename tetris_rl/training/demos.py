@@ -41,8 +41,13 @@ def collect_demonstrations(
     reward_config: RewardConfig,
     max_pieces: int = 500,
     tie_seed: int = 0,
+    feature_set: str = "v1",
+    chooser=None,
 ) -> dict[str, np.ndarray]:
-    """Play the heuristic on ``seeds`` and return a ragged-array dict (npz-ready)."""
+    """Play the heuristic on ``seeds`` and return a ragged-array dict (npz-ready).
+
+    ``feature_set`` selects the stored φ(s, a) version; ``chooser(env, feats, rng)``
+    optionally replaces the default heuristic (e.g. a tuned-weight heuristic)."""
     rng = np.random.default_rng(tie_seed)
     blocks: list[np.ndarray] = []
     t_state, t_next, t_chosen, t_reward, t_term, t_game = [], [], [], [], [], []
@@ -51,11 +56,11 @@ def collect_demonstrations(
         env.reset(seed=int(seed))
         if not env.legal_placements():
             continue
-        cur = placement_feature_batch(env.engine, env.legal_placements())
+        cur = placement_feature_batch(env.engine, env.legal_placements(), feature_set=feature_set)
         cur_block = len(blocks)
         blocks.append(cur)
         while True:
-            a = heuristic_choice(cur, rng)
+            a = heuristic_choice(cur, rng) if chooser is None else int(chooser(env, cur, rng))
             _, reward, terminated, _, _ = env.step(a)
             truncated = (not terminated) and env.engine.pieces_placed >= max_pieces
             t_state.append(cur_block)
@@ -66,7 +71,7 @@ def collect_demonstrations(
             if terminated:
                 t_next.append(-1)
                 break
-            nxt = placement_feature_batch(env.engine, env.legal_placements())
+            nxt = placement_feature_batch(env.engine, env.legal_placements(), feature_set=feature_set)
             nxt_block = len(blocks)
             blocks.append(nxt)
             t_next.append(nxt_block)
@@ -114,7 +119,7 @@ class DemoSet:
         term = bool(d["t_term"][i])
         nb = int(d["t_next"][i])
         nxt = (
-            np.zeros((0, state_action_feature_size()), dtype=np.float32)
+            np.zeros((0, d["feats"].shape[1]), dtype=np.float32)
             if term or nb < 0
             else self.block(nb)
         )

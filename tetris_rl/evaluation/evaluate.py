@@ -35,6 +35,11 @@ class GameResult:
     pieces_placed: int
     topped_out: bool
     survival_steps: int
+    # Number of 1/2/3/4-line clears in the game (engine pays 100/300/500/800).
+    clears_1: int = 0
+    clears_2: int = 0
+    clears_3: int = 0
+    clears_4: int = 0
 
 
 @dataclass
@@ -52,6 +57,12 @@ class EvalSummary:
     median_pieces: float
     mean_survival: float
     top_out_rate: float
+    # Clear breakdown: mean number of 1/2/3/4-line clears per game, the share of
+    # cleared LINES coming from each clear size, and score / lines (100 = all
+    # singles, 200 = all Tetrises).
+    clears_per_game: tuple = (0.0, 0.0, 0.0, 0.0)
+    line_share: tuple = (0.0, 0.0, 0.0, 0.0)
+    points_per_line: float = 0.0
 
 
 def run_episode(
@@ -64,11 +75,15 @@ def run_episode(
     done = False
     # Force greedy for learned agents
     explore = False
+    clears = [0, 0, 0, 0]
     while not done and env.engine.pieces_placed < max_pieces:
         if info["n_legal"] == 0:
             break
         action = agent.select_action(env, explore=explore)
         _, _, terminated, truncated, info = env.step(action)
+        n = int(info.get("lines_cleared", 0))
+        if n:
+            clears[n - 1] += 1
         done = terminated or truncated
     return GameResult(
         seed=seed,
@@ -77,6 +92,10 @@ def run_episode(
         pieces_placed=env.engine.pieces_placed,
         topped_out=env.engine.game_over,
         survival_steps=env.engine.pieces_placed,
+        clears_1=clears[0],
+        clears_2=clears[1],
+        clears_3=clears[2],
+        clears_4=clears[3],
     )
 
 
@@ -86,6 +105,8 @@ def summarize(agent_name: str, results: list[GameResult]) -> EvalSummary:
     pieces = np.array([r.pieces_placed for r in results], dtype=np.float64)
     survival = np.array([r.survival_steps for r in results], dtype=np.float64)
     top_outs = np.array([r.topped_out for r in results], dtype=np.float64)
+    clears = np.array([[r.clears_1, r.clears_2, r.clears_3, r.clears_4] for r in results], dtype=np.float64)
+    tot_lines = float(lines.sum())
     return EvalSummary(
         agent=agent_name,
         n_games=len(results),
@@ -100,6 +121,10 @@ def summarize(agent_name: str, results: list[GameResult]) -> EvalSummary:
         median_pieces=float(np.median(pieces)),
         mean_survival=float(np.mean(survival)),
         top_out_rate=float(np.mean(top_outs)),
+        clears_per_game=tuple(float(x) for x in clears.mean(axis=0)),
+        line_share=tuple(float(x) for x in (clears * np.arange(1, 5)).sum(axis=0) / tot_lines)
+        if tot_lines > 0 else (0.0, 0.0, 0.0, 0.0),
+        points_per_line=float(scores.sum() / tot_lines) if tot_lines > 0 else 0.0,
     )
 
 
@@ -146,6 +171,10 @@ def save_results(
                 "pieces_placed",
                 "topped_out",
                 "survival_steps",
+                "clears_1",
+                "clears_2",
+                "clears_3",
+                "clears_4",
             ],
         )
         writer.writeheader()
@@ -172,6 +201,9 @@ def main(argv: Optional[list[str]] = None) -> None:
     out = Path(args.out_dir)
     save_results(summary, results, out)
     print(json.dumps(asdict(summary), indent=2))
+    c = summary.clears_per_game
+    print(f"clears/game 1/2/3/4 = {c[0]:.1f} / {c[1]:.1f} / {c[2]:.2f} / {c[3]:.2f}; "
+          f"points/line = {summary.points_per_line:.1f}")
     print(f"Saved to {out}")
 
 

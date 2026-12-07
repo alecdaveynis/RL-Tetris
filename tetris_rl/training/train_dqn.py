@@ -89,9 +89,12 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         "--reward-mode",
         type=str,
         default=None,
-        choices=["delta", "legacy", "heuristic_aligned"],
-        help="Override reward shaping. heuristic_aligned uses Dellacherie weights.",
+        choices=["delta", "legacy", "heuristic_aligned", "score"],
+        help="Override reward shaping. heuristic_aligned uses Dellacherie weights; "
+        "score = line reward proportional to engine score + softened height penalty.",
     )
+    p.add_argument("--feature-set", type=str, default="v1", choices=["v1", "v2"],
+                   help="State-action feature version (v2 = v1 + well/transition/tetris-ready features)")
     # Step-budget mode (extended experiments). When --max-steps is set, training
     # stops after exactly that many environment steps (possibly mid-episode) and
     # evaluation / checkpointing are triggered by env-step counts, not episodes.
@@ -155,6 +158,7 @@ def build_config(args: argparse.Namespace, device: str) -> tuple[DQNConfig, Rewa
             overrides[key] = val
 
     cfg = factory(**overrides)
+    cfg.feature_set = getattr(args, "feature_set", "v1")
     if args.double_dqn:
         cfg.double_dqn = True
     if args.no_double_dqn:
@@ -242,7 +246,7 @@ def probe_fixed_state_q(agent: DQNAgent, seeds: Optional[Sequence[int]] = None) 
     for seed in seeds:
         env = TetrisEnv(seed=int(seed))
         env.reset(seed=int(seed))
-        feats = placement_feature_batch(env.engine, env.legal_placements())
+        feats = placement_feature_batch(env.engine, env.legal_placements(), feature_set=agent.feature_set)
         q = agent.q_values(feats, agent.online)
         if q.size == 0:
             continue
@@ -349,6 +353,7 @@ def train(args: argparse.Namespace) -> Path:
         "reward_class": type(reward_cfg).__name__,
         "config": cfg.__dict__,
         "reward_config": reward_cfg.__dict__,
+        "feature_set": cfg.feature_set,
         "episodes": args.episodes,
         "seed": args.seed,
         "device": device,
@@ -478,7 +483,8 @@ def train(args: argparse.Namespace) -> Path:
             f"  [val@{agent.total_steps} steps, ep={agent.episodes_trained}, eps={agent.epsilon:.3f}] "
             f"mean={metrics['mean_score']:.1f} med={metrics['median_score']:.0f} "
             f"lines={metrics['mean_lines']:.2f} pieces={metrics['mean_pieces']:.1f} "
-            f"top_out={metrics['top_out_rate']:.2f} holes/mv={metrics['holes_created_per_move']:.2f} "
+            f"top_out={metrics['top_out_rate']:.2f} pts/line={metrics.get('points_per_line', float('nan')):.1f} "
+            f"holes/mv={metrics['holes_created_per_move']:.2f} "
             f"agree_hs={probe['hs_top1_agreement']:.2f} rho_hs={probe['hs_spearman']:.2f} "
             f"Qmax_hs={probe['hs_q_max_mean']:.2f} loss={row['train_loss']:.3f} "
             f"td={row['w_td_loss']:.3f} imit={row['w_imit_loss']:.3f} "
@@ -514,6 +520,12 @@ def train(args: argparse.Namespace) -> Path:
     ):
         demos = DemoSet.load(args.demo_path)
         val_demos = DemoSet.load(args.demo_val_path) if args.demo_val_path else None
+        for ds in (demos, val_demos):
+            if ds is not None and ds.d["feats"].shape[1] != agent.feature_dim:
+                raise SystemExit(
+                    f"demo feature dim {ds.d['feats'].shape[1]} != agent feature dim "
+                    f"{agent.feature_dim} (feature_set={agent.feature_set}); collect matching demos"
+                )
         demo_probe_sets["demo_train"] = (demos, fixed_subset(demos, 2000, seed=11))
         if val_demos is not None:
             demo_probe_sets["demo_val"] = (val_demos, fixed_subset(val_demos, 2000, seed=12))
@@ -571,7 +583,9 @@ def train(args: argparse.Namespace) -> Path:
                 break
             use_heuristic = args.heuristic_mix_start > 0 and mix_rng.random() < mix_p_now()
             if use_heuristic:
-                feats_all = placement_feature_batch(env.engine, env.legal_placements())
+                feats_all = placement_feature_batch(
+                    env.engine, env.legal_placements(), feature_set=agent.feature_set
+                )
                 action = heuristic_choice(feats_all, tie_rng)
             else:
                 action = agent.select_action(env, explore=True)

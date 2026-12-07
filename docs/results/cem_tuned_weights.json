@@ -1,0 +1,18 @@
+{
+  "weights": {
+    "lines": 0.4214811520396471,
+    "aggregate_height": -0.5375380424913921,
+    "holes": -2.514209048066972,
+    "bumpiness": -0.4934024156863995,
+    "max_well_depth": 1.528667584697289,
+    "sum_well_depth": -0.31695370075511464,
+    "row_transitions": -0.24828186323916715,
+    "col_transitions": -1.552407228294109,
+    "ready_rows": 2.08479583335951,
+    "tetris_ready": -0.01062539893798398,
+    "score_gained": -0.29561925530855826,
+    "max_height": -0.4949395808638493
+  },
+  "iters_done": 15,
+  "tuning_seconds": 1823.7622969150543
+}

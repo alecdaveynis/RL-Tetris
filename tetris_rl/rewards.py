@@ -70,6 +70,28 @@ class HeuristicAlignedRewardConfig(RewardConfig):
     survival_reward: float = 0.0
 
 
+@dataclass
+class ScoreRewardConfig(RewardConfig):
+    """
+    Score-aligned shaping (``--reward-mode score``).
+
+    Line-clear reward is proportional to the engine score: score_gained / 50,
+    i.e. (2, 6, 10, 16) for 1/2/3/4 lines, so a single keeps the delta-mode value
+    (2) while a Tetris pays 2.0 per line instead of 1.0 (delta mode: 2, 5, 8, 12
+    = 2.0 → 3.0 per line, which barely favours multi-line clears). The height and
+    bumpiness penalties are softened (0.04 → 0.01, 0.02 → 0.01) so keeping an
+    open well / taller stack is not punished; hole, game-over and survival terms
+    are unchanged.
+    """
+
+    line_clear: tuple[float, float, float, float] = (2.0, 6.0, 10.0, 16.0)
+    hole_penalty: float = 0.35
+    height_penalty: float = 0.01
+    bumpiness_penalty: float = 0.01
+    game_over_penalty: float = 10.0
+    survival_reward: float = 0.02
+
+
 DEFAULT_REWARD_CONFIG = RewardConfig()
 
 
@@ -81,6 +103,8 @@ def reward_config_from_name(name: str) -> RewardConfig:
         return LegacyRewardConfig()
     if key in ("heuristic", "heuristic_aligned", "dellacherie"):
         return HeuristicAlignedRewardConfig()
+    if key in ("score", "score_aligned"):
+        return ScoreRewardConfig()
     raise ValueError(f"Unknown reward config: {name}")
 
 

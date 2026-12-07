@@ -55,6 +55,9 @@ class DQNConfig:
     use_layer_norm: bool = False
     device: str = "cpu"
     seed: Optional[int] = None
+    # Feature-set version of φ(s, a) (tetris_rl/features.py). Old checkpoints have
+    # no such key and load as "v1" (232-d).
+    feature_set: str = "v1"
 
 
 def original_dqn_config(**overrides: Any) -> DQNConfig:
@@ -128,7 +131,8 @@ class DQNAgent:
             torch.manual_seed(self.config.seed)
             np.random.seed(self.config.seed)
 
-        self.feature_dim = state_action_feature_size()
+        self.feature_set = self.config.feature_set
+        self.feature_dim = state_action_feature_size(feature_set=self.feature_set)
         self.online = QNetwork(
             self.feature_dim,
             self.config.hidden_sizes,
@@ -182,7 +186,7 @@ class DQNAgent:
         if explore and self.rng.random() < self.epsilon:
             return int(self.rng.integers(0, n))
 
-        feats = placement_feature_batch(env.engine, placements)
+        feats = placement_feature_batch(env.engine, placements, feature_set=self.feature_set)
         q = self.q_values(feats, self.online)
         return int(np.argmax(q))
 
@@ -211,7 +215,9 @@ class DQNAgent:
             next_feats = np.zeros((0, self.feature_dim), dtype=np.float32)
         else:
             # Includes truncated episodes: bootstrap from the post-step legal set.
-            next_feats = placement_feature_batch(env.engine, env.legal_placements())
+            next_feats = placement_feature_batch(
+                env.engine, env.legal_placements(), feature_set=self.feature_set
+            )
 
         self.buffer.add(
             env_before_features,
@@ -223,7 +229,9 @@ class DQNAgent:
         self._decay_epsilon()
 
     def features_for_action(self, env: TetrisEnv, action: int) -> np.ndarray:
-        return state_action_features(env.engine, env.legal_placements()[action])
+        return state_action_features(
+            env.engine, env.legal_placements()[action], feature_set=self.feature_set
+        )
 
     def attach_imitation(self, regularizer: Any, grad_diag_every: int = 50) -> None:
         """

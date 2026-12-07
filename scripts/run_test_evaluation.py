@@ -3,7 +3,8 @@
 Final held-out TEST evaluation of every agent on the same TEST_SEEDS.
 
     python scripts/run_test_evaluation.py --workers 8
-    python scripts/run_test_evaluation.py --caps 500,2000 --agents-json extra_agents.json
+    python scripts/run_test_evaluation.py --workers 8 \
+        --agents-json scripts/test_eval_agents_score.json --best-new b_score_both
 
 * Every agent plays the same test seeds greedily (eps = 0); random / heuristic
   agents are re-seeded per game, so results do not depend on scheduling.
@@ -61,7 +62,7 @@ CACHE = ROOT / "results" / "test_eval" / "cache"
 @dataclass(frozen=True)
 class Spec:
     name: str              # agent group name (rows with the same name are pooled over seeds)
-    kind: str              # random | heuristic | dqn | ppo
+    kind: str              # random | heuristic | dqn | ppo | tuned-heuristic | lookahead-*
     path: Optional[str]    # checkpoint (relative to ROOT or absolute)
     train_seed: int = -1
     done: Optional[str] = None  # file that must exist for the run to count as finished
@@ -81,6 +82,18 @@ LABELS = {
     "ppo_scratch": "Masked PPO from scratch, ~480k steps (wall-capped)",
     "ppo_scratch_1m": "Masked PPO from scratch, 1M steps",
     "ppo_bc": "Masked PPO, actor init from clone",
+    # score-optimization agents (specs: scripts/test_eval_agents_score.json)
+    "b_la_heuristic": "2-move lookahead + heuristic",
+    "b_la_lam0.1": "2-move lookahead + λ=0.1 DQN",
+    "b_tuned_heuristic": "CEM-tuned heuristic (score)",
+    "b_la_tuned_heuristic": "2-move lookahead + CEM-tuned heuristic",
+    "b_score_reward": "Score reward (v1 feats) clone + λ=0.1",
+    "b_score_features": "Score features (v2) clone + λ=0.1",
+    "b_score_both": "Score reward + features clone + λ=0.1",
+    "b_tuned_clone": "Tuned-teacher clone (v2 + score reward, no RL)",
+    "b_tuned_pipeline": "Tuned-teacher clone + λ=0.1",
+    "b_tuned_pipeline_lam1": "Tuned-teacher clone + λ=1",
+    "b_best_la": "2-move lookahead + score reward/features DQN",
 }
 
 
@@ -155,8 +168,19 @@ def _make_factory(kind: str, path: Optional[str]):
 
             _AGENTS[key] = PPOAgent.from_checkpoint(_abspath(path), device="cpu")
         else:
-            raise ValueError(f"unknown agent kind {kind}")
+            from tetris_rl.agents.lookahead import make_agent  # tuned-heuristic / lookahead-*
+
+            ag = make_agent(kind, path)
+            if ag is None:
+                raise ValueError(f"unknown agent kind {kind}")
+            _AGENTS[key] = ag
     agent = _AGENTS[key]
+    if hasattr(agent, "rng") and kind not in ("dqn", "ppo"):
+        # heuristic-based agents break ties with an RNG: re-seed per game
+        def fac(s, agent=agent):
+            agent.rng = np.random.default_rng(s)
+            return agent
+        return fac
     return lambda s: agent  # greedy argmax: deterministic, no per-game state
 
 
@@ -452,7 +476,7 @@ def plot(summary: dict, caps: dict, out: Path) -> None:
     else:
         fig.subplots_adjust(left=0.30, right=0.98, top=0.95, bottom=0.07, wspace=0.06)
     out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=150)
+    fig.savefig(out, dpi=150, bbox_inches="tight", pad_inches=0.15)
     plt.close(fig)
 
 

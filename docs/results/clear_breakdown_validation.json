@@ -1,0 +1,272 @@
+[
+  {
+    "agent": "heuristic",
+    "n_games": 50,
+    "mean_score": 21422.0,
+    "median_score": 21450.0,
+    "std_score": 577.9237997931448,
+    "best_score": 22500.0,
+    "mean_lines": 195.26,
+    "median_lines": 196.0,
+    "std_lines": 3.1481124892382675,
+    "mean_pieces": 500.0,
+    "median_pieces": 500.0,
+    "mean_survival": 500.0,
+    "top_out_rate": 0.0,
+    "clears_per_game": [
+      160.06,
+      14.64,
+      1.6,
+      0.28
+    ],
+    "line_share": [
+      0.8197275427634948,
+      0.14995390761036567,
+      0.02458260780497798,
+      0.005735941821161528
+    ],
+    "points_per_line": 109.7101300829663,
+    "wall_s": 35.981658697128296,
+    "spec": "heuristic"
+  },
+  {
+    "agent": "clone_s42",
+    "n_games": 50,
+    "mean_score": 20868.0,
+    "median_score": 21800.0,
+    "std_score": 3141.261932824489,
+    "best_score": 23200.0,
+    "mean_lines": 186.78,
+    "median_lines": 197.0,
+    "std_lines": 27.10696122657011,
+    "mean_pieces": 482.88,
+    "median_pieces": 500.0,
+    "mean_survival": 482.88,
+    "top_out_rate": 0.1,
+    "clears_per_game": [
+      145.38,
+      17.9,
+      1.6,
+      0.2
+    ],
+    "line_share": [
+      0.7783488596209445,
+      0.19166934361280652,
+      0.025698682942499197,
+      0.004283113823749866
+    ],
+    "points_per_line": 111.72502409251526,
+    "wall_s": 45.771602153778076,
+    "spec": "clone_s42=dqn:models/exp_guided/B_bc/seed42/dqn_best.pt"
+  },
+  {
+    "agent": "lam0.1_s42",
+    "n_games": 50,
+    "mean_score": 25644.0,
+    "median_score": 27100.0,
+    "std_score": 4511.8058287934655,
+    "best_score": 30700.0,
+    "mean_lines": 181.38,
+    "median_lines": 195.0,
+    "std_lines": 28.375679439856047,
+    "mean_pieces": 472.8,
+    "median_pieces": 500.0,
+    "mean_survival": 472.8,
+    "top_out_rate": 0.22,
+    "clears_per_game": [
+      67.68,
+      26.86,
+      11.78,
+      6.16
+    ],
+    "line_share": [
+      0.3731392656301687,
+      0.2961737788069247,
+      0.1948395633476679,
+      0.13584739221523873
+    ],
+    "points_per_line": 141.38273238504797,
+    "wall_s": 48.09544229507446,
+    "spec": "lam0.1_s42=dqn:models/exp_imitreg/C_lam0.1/seed42/dqn_best.pt"
+  },
+  {
+    "agent": "clone_s43",
+    "n_games": 50,
+    "mean_score": 20720.0,
+    "median_score": 21650.0,
+    "std_score": 3487.9384005045567,
+    "best_score": 23000.0,
+    "mean_lines": 186.54,
+    "median_lines": 197.0,
+    "std_lines": 30.318183403659912,
+    "mean_pieces": 480.36,
+    "median_pieces": 500.0,
+    "mean_survival": 480.36,
+    "top_out_rate": 0.1,
+    "clears_per_game": [
+      147.9,
+      16.18,
+      1.8,
+      0.22
+    ],
+    "line_share": [
+      0.7928594403345127,
+      0.17347485793931597,
+      0.02894821486008363,
+      0.004717486866087702
+    ],
+    "points_per_line": 111.07537257424681,
+    "wall_s": 46.564080238342285,
+    "spec": "clone_s43=dqn:models/exp_guided/B_bc/seed43/dqn_best.pt"
+  },
+  {
+    "agent": "lam0.1_s43",
+    "n_games": 50,
+    "mean_score": 25474.0,
+    "median_score": 25500.0,
+    "std_score": 898.9358788510526,
+    "best_score": 27200.0,
+    "mean_lines": 196.58,
+    "median_lines": 198.0,
+    "std_lines": 4.738423056379041,
+    "mean_pieces": 499.2,
+    "median_pieces": 500.0,
+    "mean_survival": 499.2,
+    "top_out_rate": 0.04,
+    "clears_per_game": [
+      94.46,
+      36.88,
+      7.08,
+      1.78
+    ],
+    "line_share": [
+      0.4805168379285787,
+      0.37521619696815545,
+      0.10804761420286906,
+      0.03621935090039678
+    ],
+    "points_per_line": 129.58591921863874,
+    "wall_s": 41.79247808456421,
+    "spec": "lam0.1_s43=dqn:models/exp_imitreg/C_lam0.1/seed43/dqn_best.pt"
+  },
+  {
+    "agent": "clone_s44",
+    "n_games": 50,
+    "mean_score": 21062.0,
+    "median_score": 21800.0,
+    "std_score": 2915.0482195752747,
+    "best_score": 22800.0,
+    "mean_lines": 189.7,
+    "median_lines": 197.0,
+    "std_lines": 25.10732066590157,
+    "mean_pieces": 485.22,
+    "median_pieces": 500.0,
+    "mean_survival": 485.22,
+    "top_out_rate": 0.08,
+    "clears_per_game": [
+      150.12,
+      16.96,
+      1.7,
+      0.14
+    ],
+    "line_share": [
+      0.791354770690564,
+      0.17880864522930945,
+      0.02688455455983131,
+      0.002952029520295203
+    ],
+    "points_per_line": 111.02793885081708,
+    "wall_s": 39.573832988739014,
+    "spec": "clone_s44=dqn:models/exp_guided/B_bc/seed44/dqn_best.pt"
+  },
+  {
+    "agent": "lam0.1_s44",
+    "n_games": 50,
+    "mean_score": 25072.0,
+    "median_score": 25200.0,
+    "std_score": 755.9397449262631,
+    "best_score": 26700.0,
+    "mean_lines": 197.18,
+    "median_lines": 198.0,
+    "std_lines": 1.5608736433844492,
+    "mean_pieces": 500.0,
+    "median_pieces": 500.0,
+    "mean_survival": 500.0,
+    "top_out_rate": 0.0,
+    "clears_per_game": [
+      100.04,
+      37.66,
+      5.94,
+      1.0
+    ],
+    "line_share": [
+      0.5073536869865097,
+      0.3819860026371843,
+      0.09037427731007201,
+      0.0202860330662339
+    ],
+    "points_per_line": 127.15285525915407,
+    "wall_s": 41.26817727088928,
+    "spec": "lam0.1_s44=dqn:models/exp_imitreg/C_lam0.1/seed44/dqn_best.pt"
+  },
+  {
+    "agent": "clone_s45",
+    "n_games": 50,
+    "mean_score": 22314.0,
+    "median_score": 22250.0,
+    "std_score": 587.283611908528,
+    "best_score": 24300.0,
+    "mean_lines": 196.28,
+    "median_lines": 197.0,
+    "std_lines": 2.77775419491123,
+    "mean_pieces": 500.0,
+    "median_pieces": 500.0,
+    "mean_survival": 500.0,
+    "top_out_rate": 0.0,
+    "clears_per_game": [
+      146.06,
+      21.06,
+      2.3,
+      0.3
+    ],
+    "line_share": [
+      0.7441410230283269,
+      0.2145914000407581,
+      0.03515386183003872,
+      0.006113715100876299
+    ],
+    "points_per_line": 113.68453230079479,
+    "wall_s": 40.41282606124878,
+    "spec": "clone_s45=dqn:models/exp_guided/B_bc/seed45/dqn_best.pt"
+  },
+  {
+    "agent": "lam0.1_s45",
+    "n_games": 50,
+    "mean_score": 25994.0,
+    "median_score": 26200.0,
+    "std_score": 1854.548737673983,
+    "best_score": 27800.0,
+    "mean_lines": 194.96,
+    "median_lines": 197.0,
+    "std_lines": 12.1284957090014,
+    "mean_pieces": 495.8,
+    "median_pieces": 500.0,
+    "mean_survival": 495.8,
+    "top_out_rate": 0.04,
+    "clears_per_game": [
+      84.5,
+      36.22,
+      9.26,
+      2.56
+    ],
+    "line_share": [
+      0.43342224045958144,
+      0.3715633976200246,
+      0.14249076733688962,
+      0.05252359458350431
+    ],
+    "points_per_line": 133.32991382847763,
+    "wall_s": 34.07976579666138,
+    "spec": "lam0.1_s45=dqn:models/exp_imitreg/C_lam0.1/seed45/dqn_best.pt"
+  }
+]

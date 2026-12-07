@@ -33,6 +33,8 @@ DIAG_HEURISTIC_SEEDS: tuple[int, ...] = tuple(range(200_000, 200_010))
 DIAG_RANDOM_SEEDS: tuple[int, ...] = tuple(range(210_000, 210_010))
 
 _CELLS = float(BOARD_HEIGHT * BOARD_WIDTH)
+# Start of the 8 v1 scalar features: board (200) + piece one-hots (14) + heights (10).
+_V1_SCALARS = BOARD_HEIGHT * BOARD_WIDTH + 7 + 7 + BOARD_WIDTH
 
 
 def heuristic_scores_from_features(feats: np.ndarray) -> np.ndarray:
@@ -40,14 +42,16 @@ def heuristic_scores_from_features(feats: np.ndarray) -> np.ndarray:
     Recover the Dellacherie heuristic score of each candidate placement from
     its state-action feature row (exact: metrics are stored as int/200).
 
-    Feature tail layout (see features.state_action_features):
+    v1 scalar block (see features.state_action_features), at fixed indices
+    224..231 in every feature-set version (v2 appends after it):
         [agg_h/200, holes/200, bump/200, max_h/20, lines/4, d_holes, d_h, d_bump]
     """
     f = np.asarray(feats, dtype=np.float64)
-    agg_h = np.rint(f[:, -8] * _CELLS)
-    holes = np.rint(f[:, -7] * _CELLS)
-    bump = np.rint(f[:, -6] * _CELLS)
-    lines = np.rint(f[:, -4] * 4.0)
+    o = _V1_SCALARS
+    agg_h = np.rint(f[:, o] * _CELLS)
+    holes = np.rint(f[:, o + 1] * _CELLS)
+    bump = np.rint(f[:, o + 2] * _CELLS)
+    lines = np.rint(f[:, o + 4] * 4.0)
     w = DEFAULT_WEIGHTS
     return (
         w.lines_cleared * lines
@@ -137,17 +141,17 @@ def build_diagnostic_states(
     return DiagnosticStates(heuristic=heur_states, random=rand_states)
 
 
-def _state_batches(engines: Sequence[TetrisEngine]):
+def _state_batches(engines: Sequence[TetrisEngine], feature_set: str = "v1"):
     for eng in engines:
         placements = eng.enumerate_placements()
         if not placements:
             continue
-        yield placement_feature_batch(eng, placements)
+        yield placement_feature_batch(eng, placements, feature_set=feature_set)
 
 
 def _ranking_stats(agent, engines: Sequence[TetrisEngine]) -> dict:
     q_max, q_mean, q_range, top1, rank_h, rho = [], [], [], [], [], []
-    for feats in _state_batches(engines):
+    for feats in _state_batches(engines, getattr(agent, "feature_set", "v1")):
         q = agent.q_values(feats, agent.online).astype(np.float64)
         h = heuristic_scores_from_features(feats)
         best_h = _best_set(h)
@@ -210,6 +214,7 @@ def evaluate_greedy_extended(
     q_chosen_all, g_all = [], []
     game_final_holes, game_peak_h = [], []
     n_cal_games = 0
+    clear_counts = np.zeros(4, dtype=np.float64)  # 1/2/3/4-line clears, all games
 
     for seed in seeds:
         env = TetrisEnv(seed=int(seed), reward_config=reward_config)
@@ -225,13 +230,18 @@ def evaluate_greedy_extended(
                 truncated = True
                 break
             placements = env.legal_placements()
-            feats = placement_feature_batch(env.engine, placements)
+            feats = placement_feature_batch(
+                env.engine, placements, feature_set=getattr(agent, "feature_set", "v1")
+            )
             q = agent.q_values(feats, agent.online)
             a = int(np.argmax(q))
             h = heuristic_scores_from_features(feats)
             agree.append(float(a in set(_best_set(h).tolist())))
             before = board_metrics(env.engine.board)
             _, reward, terminated, trunc_env, info = env.step(a)
+            n_cl = int(info.get("lines_cleared", 0))
+            if n_cl:
+                clear_counts[n_cl - 1] += 1
             after = board_metrics(env.engine.board)
             truncated = bool(trunc_env) or env.engine.pieces_placed >= max_pieces
             if not terminated:  # a top-out placement leaves no meaningful board delta
@@ -283,6 +293,9 @@ def evaluate_greedy_extended(
         "mean_final_holes": _m(game_final_holes),
         "onpolicy_heuristic_agreement": _m(agree),
         "n_cal_games": n_cal_games,
+        # clear breakdown (per game) and points per cleared line
+        **{f"clears_{k + 1}_per_game": float(clear_counts[k] / max(1, len(scores_a))) for k in range(4)},
+        "points_per_line": float(scores_a.sum() / lines_a.sum()) if lines_a.sum() > 0 else 0.0,
     }
     if len(g_all) > 2:
         qc = np.asarray(q_chosen_all)
