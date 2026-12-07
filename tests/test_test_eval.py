@@ -46,6 +46,11 @@ def test_experiment_train_seed_bases_are_registered():
     spec.loader.exec_module(mod)
     for seed, base in mod.TRAIN_SEED_BASE.items():
         assert S.TRAIN_SEED_BASES[f"imitreg_seed{seed}"] == base
+    from tetris_rl.training import train_ppo
+
+    lo = S.TRAIN_SEED_BASES["ppo"]
+    assert train_ppo.PPO_TRAIN_SEED_BASE == lo
+    assert lo + 5 * train_ppo.PPO_SEED_STRIDE <= lo + S.TRAIN_SEED_SPAN
 
 
 def test_play_test_game_records_consistent_breakdown():

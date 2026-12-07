@@ -1,5 +1,5 @@
 """
-Pygame Tetris UI: human play + AI demo (random / heuristic / DQN).
+Pygame Tetris UI: human play + AI demo (random / heuristic / DQN / PPO).
 
 Independent of training — safe to run while training headlessly elsewhere.
 
@@ -10,7 +10,7 @@ Controls (human mode):
   Space       – hard drop / lock
   P           – pause
   R           – restart
-  1/2/3/4     – Human / Random / Heuristic / DQN
+  1/2/3/4/5   – Human / Random / Heuristic / DQN / PPO
   +/-         – AI playback speed
   Esc         – quit
 """
@@ -65,6 +65,7 @@ class GameApp:
         self,
         mode: str = "human",
         model_path: Optional[str] = None,
+        ppo_model_path: Optional[str] = None,
         seed: int = 42,
         device: str = "cpu",
         ai_delay_ms: int = 250,
@@ -93,6 +94,12 @@ class GameApp:
         if model_path and Path(model_path).exists():
             self.dqn = DQNAgent.from_checkpoint(model_path, device=device, explore=False)
             self.agents["dqn"] = self.dqn
+        self.ppo = None
+        if ppo_model_path and Path(ppo_model_path).exists():
+            from tetris_rl.agents.ppo_agent import PPOAgent
+
+            self.ppo = PPOAgent.from_checkpoint(ppo_model_path, device=device)
+            self.agents["ppo"] = self.ppo  # greedy (argmax over the policy logits)
 
         self._last_ai_ms = 0
         self._pending_placement: Optional[Placement] = None
@@ -120,6 +127,7 @@ class GameApp:
             "random": "Random AI",
             "heuristic": "Heuristic AI",
             "dqn": "Trained DQN",
+            "ppo": "Trained PPO",
         }.get(self.mode, self.mode)
 
     def try_move_human(self, d_col: int = 0, d_rot: int = 0) -> None:
@@ -173,6 +181,8 @@ class GameApp:
             return
         if self.mode == "dqn" and self.dqn is None:
             return
+        if self.mode == "ppo" and self.ppo is None:
+            return
         agent = self.agents.get(self.mode)
         if agent is None:
             return
@@ -223,6 +233,9 @@ class GameApp:
                     elif event.key == pygame.K_4:
                         if self.dqn is not None:
                             self.mode = "dqn"
+                    elif event.key == pygame.K_5:
+                        if self.ppo is not None:
+                            self.mode = "ppo"
                     elif event.key in (pygame.K_EQUALS, pygame.K_PLUS):
                         self.ai_delay_ms = max(50, self.ai_delay_ms - 50)
                     elif event.key == pygame.K_MINUS:
@@ -339,6 +352,11 @@ class GameApp:
                     font_sm.render("No DQN model loaded", True, (220, 120, 80)),
                     (sx, height - 40),
                 )
+            if self.mode == "ppo" and self.ppo is None:
+                screen.blit(
+                    font_sm.render("No PPO model loaded", True, (220, 120, 80)),
+                    (sx, height - 40),
+                )
 
             pygame.display.flip()
             clock.tick(60)
@@ -352,9 +370,11 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         "--mode",
         type=str,
         default="human",
-        choices=["human", "random", "heuristic", "dqn"],
+        choices=["human", "random", "heuristic", "dqn", "ppo"],
     )
     p.add_argument("--model", type=str, default="models/dqn_best.pt")
+    p.add_argument("--ppo-model", type=str, default="models/exp_ppo/bc/seed42/ppo_best.pt",
+                   help="PPO checkpoint for --mode ppo (key 5)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--device", type=str, default="cpu")
     p.add_argument("--ai-delay-ms", type=int, default=250)
@@ -366,6 +386,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     app = GameApp(
         mode=args.mode,
         model_path=args.model,
+        ppo_model_path=args.ppo_model,
         seed=args.seed,
         device=args.device,
         ai_delay_ms=args.ai_delay_ms,

@@ -61,7 +61,7 @@ CACHE = ROOT / "results" / "test_eval" / "cache"
 @dataclass(frozen=True)
 class Spec:
     name: str              # agent group name (rows with the same name are pooled over seeds)
-    kind: str              # random | heuristic | dqn
+    kind: str              # random | heuristic | dqn | ppo
     path: Optional[str]    # checkpoint (relative to ROOT or absolute)
     train_seed: int = -1
     done: Optional[str] = None  # file that must exist for the run to count as finished
@@ -78,6 +78,9 @@ LABELS = {
     "lam0": "Clone + Double DQN, λ=0",
     "lam0.1": "Clone + imitation-reg. DQN, λ=0.1",
     "lam1": "Clone + imitation-reg. DQN, λ=1.0",
+    "ppo_scratch": "Masked PPO from scratch, ~480k steps (wall-capped)",
+    "ppo_scratch_1m": "Masked PPO from scratch, 1M steps",
+    "ppo_bc": "Masked PPO, actor init from clone",
 }
 
 
@@ -94,6 +97,20 @@ def default_specs() -> list[Spec]:
         for s in TRAIN_SEEDS:
             specs.append(Spec(name, "dqn", f"models/exp_imitreg/{arm}/seed{s}/dqn_best.pt", s,
                               done=f"results/exp_imitreg/{arm}/seed{s}/run_summary.json"))
+    for s in TRAIN_SEEDS:
+        specs.append(Spec("ppo_bc", "ppo", f"models/exp_ppo/bc/seed{s}/ppo_best.pt", s,
+                          done=f"results/exp_ppo/bc/seed{s}/run_summary.json"))
+    # From-scratch PPO, planned 1M env steps. Seeds 42-44 of the first batch hit the 85-min
+    # wall cap at ~480k steps under CPU contention ("ppo_scratch", reported as a truncated
+    # budget); seed 45 of that batch finished the full 1M and is reused, with the re-runs of
+    # 42-44 at the full budget (models/exp_ppo/scratch_full), as "ppo_scratch_1m".
+    for s in (42, 43, 44):
+        specs.append(Spec("ppo_scratch", "ppo", f"models/exp_ppo/scratch/seed{s}/ppo_best.pt", s,
+                          done=f"results/exp_ppo/scratch/seed{s}/run_summary.json"))
+    for s in TRAIN_SEEDS:
+        d = "scratch" if s == 45 else "scratch_full"
+        specs.append(Spec("ppo_scratch_1m", "ppo", f"models/exp_ppo/{d}/seed{s}/ppo_best.pt", s,
+                          done=f"results/exp_ppo/{d}/seed{s}/run_summary.json"))
     return specs
 
 
@@ -133,6 +150,10 @@ def _make_factory(kind: str, path: Optional[str]):
             from tetris_rl.agents.dqn_agent import DQNAgent
 
             _AGENTS[key] = DQNAgent.from_checkpoint(_abspath(path), device="cpu", explore=False)
+        elif kind == "ppo":
+            from tetris_rl.agents.ppo_agent import PPOAgent
+
+            _AGENTS[key] = PPOAgent.from_checkpoint(_abspath(path), device="cpu")
         else:
             raise ValueError(f"unknown agent kind {kind}")
     agent = _AGENTS[key]
@@ -493,7 +514,9 @@ def main() -> None:
 
     summary = build_summary(games, caps, args.n_boot)
     pairs = [("lam0.1", "heuristic"), ("lam0.1", "clone"), ("lam0.1", "lam0"), ("lam0.1", "lam1"),
-             ("clone", "heuristic"), ("lam0", "heuristic")]
+             ("clone", "heuristic"), ("lam0", "heuristic"),
+             ("ppo_bc", "clone"), ("ppo_bc", "heuristic"), ("ppo_scratch", "dqn_improved"),
+             ("ppo_scratch_1m", "dqn_improved"), ("ppo_scratch_1m", "heuristic"), ("ppo_bc", "lam0.1")]
     if args.best_new:
         pairs.insert(0, (args.best_new, "heuristic"))
         pairs.insert(1, (args.best_new, "lam0.1"))
