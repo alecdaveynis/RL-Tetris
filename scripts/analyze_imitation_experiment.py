@@ -28,7 +28,7 @@ ARMS = ("B_lam0", "C_lam0.1", "D_lam1")
 LAM = {"B_lam0": 0.0, "C_lam0.1": 0.1, "D_lam1": 1.0}
 NAME = {"B_lam0": "B: standard DQN (λ=0)", "C_lam0.1": "C: imitation λ=0.1", "D_lam1": "D: imitation λ=1.0"}
 COL = {"B_lam0": "tab:red", "C_lam0.1": "tab:blue", "D_lam1": "tab:green"}
-SEEDS = (42, 43)
+SEEDS = tuple(int(x) for x in os.environ.get("IMITREG_SEEDS", "42,43,44,45").split(","))
 HEURISTIC_REF = 21422.0  # same 50 validation seeds (results/reports/guided_dqn_experiment.md)
 
 
@@ -56,7 +56,7 @@ def _eval_chunk(args):
     return [dg.evaluate_greedy_extended(agent, 500, RewardConfig(), seeds=[s])["mean_score"] for s in seeds]
 
 
-def per_game_scores(ckpts: dict[str, Path], workers: int = 9) -> dict[str, np.ndarray]:
+def per_game_scores(ckpts: dict[str, Path], workers: int = int(os.environ.get("ANALYSIS_WORKERS", "3"))) -> dict[str, np.ndarray]:
     from tetris_rl.training.diagnostics import VALIDATION_SEEDS
 
     cache = OUT / "per_game_scores.json"
@@ -87,7 +87,7 @@ def boot_ci(diff, n=5000):
 
 def line_fig(ev, panels, fname, suptitle, hlines=None, extra=None):
     """panels: list of (key, ylabel). One row per panel, one column per seed."""
-    fig, axes = plt.subplots(len(panels), 2, figsize=(11, 2.9 * len(panels)), squeeze=False)
+    fig, axes = plt.subplots(len(panels), len(SEEDS), figsize=(5.5 * len(SEEDS), 2.9 * len(panels)), squeeze=False)
     for i, (key, ylabel) in enumerate(panels):
         for j, s in enumerate(SEEDS):
             ax = axes[i][j]
@@ -259,7 +259,7 @@ def main() -> None:
             L.append(f"| {NAME[a]} | {s} | {d['start']:.0f} | {d['best_rl']:.0f} ({d['best_rl_step']}) | {d['final']:.0f} | "
                      f"{d['frac_final']:.1%} | {'yes' if d['passes_85'] else 'no'} | {d['frac_min']:.1%} | {d['frac_best_rl']:.1%} |")
     L.append("\n### Validation mean score by RL step\n")
-    steps = [int(x) for x in col(ev[("B_lam0", 42)], "env_steps")]
+    steps = [int(x) for x in col(ev[("B_lam0", SEEDS[0])], "env_steps")]
     L.append("| Arm | Seed | " + " | ".join(str(x) for x in steps) + " |")
     L.append("|---|---|" + "---|" * len(steps))
     for a in ARMS:

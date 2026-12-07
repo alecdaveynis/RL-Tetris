@@ -34,11 +34,12 @@ IMPROVED = ROOT / "models" / "improved" / "dqn_best.pt"
 FORBIDDEN = (ROOT / "models" / "frozen", ROOT / "models" / "improved", ROOT / "models" / "exp_guided")
 DEMO_TRAIN = ROOT / "results" / "exp_demos" / "heuristic_demos_train.npz"
 DEMO_VAL = ROOT / "results" / "exp_demos" / "heuristic_demos_val.npz"
-BC_INIT = {s: ROOT / "models" / "exp_guided" / "B_bc" / f"seed{s}" / "dqn_best.pt" for s in (42, 43)}
-
-# Fresh RL training-seed ranges (episode k uses base + k). Disjoint from test 0-99,
-# validation 100000-100049, diag 200000/210000, demos 300000/310000 and from each other.
-TRAIN_SEED_BASE = {42: 400_000, 43: 500_000}
+# Fresh RL training-seed ranges (episode k uses base + k). Disjoint from the old
+# "test" range 0-99, validation 100000-100049, diag 200000/210000, demos
+# 300000/310000, the held-out TEST_SEEDS (tetris_rl/evaluation/seeds.py) and from
+# each other. 44/45 were added for the multi-seed test evaluation.
+TRAIN_SEED_BASE = {42: 400_000, 43: 500_000, 44: 600_000, 45: 700_000}
+BC_INIT = {s: ROOT / "models" / "exp_guided" / "B_bc" / f"seed{s}" / "dqn_best.pt" for s in TRAIN_SEED_BASE}
 
 ARMS = {"B_lam0": 0.0, "C_lam0.1": 0.1, "D_lam1": 1.0}
 SEEDS = (42, 43)
@@ -97,11 +98,14 @@ def main() -> None:
     ap.add_argument("--seeds", default="42,43")
     args = ap.parse_args()
 
-    for p in (DEMO_TRAIN, DEMO_VAL, *BC_INIT.values()):
-        if not p.is_file():
-            raise SystemExit(f"Missing input: {p}")
     arms = [a for a in args.arms.split(",") if a]
     seeds = [int(s) for s in args.seeds.split(",") if s]
+    unknown = [s for s in seeds if s not in TRAIN_SEED_BASE]
+    if unknown:
+        raise SystemExit(f"No TRAIN_SEED_BASE for seeds {unknown}; add a disjoint range first")
+    for p in (DEMO_TRAIN, DEMO_VAL, *(BC_INIT[s] for s in seeds)):
+        if not p.is_file():
+            raise SystemExit(f"Missing input: {p}")
     models_root, results_root = ROOT / "models" / args.tag, ROOT / "results" / args.tag
     assert_safe(models_root)
     assert_safe(results_root)
@@ -115,8 +119,9 @@ def main() -> None:
                     raise SystemExit(f"Output dir exists and is non-empty: {d}")
             plan.append((arm, seed, ck, lg))
 
-    protected = {"frozen": FROZEN, "improved_best": IMPROVED, **{f"bc_seed{s}": p for s, p in BC_INIT.items()}}
-    before = {k: sha256(p) for k, p in protected.items()}
+    protected = {"frozen": FROZEN, "improved_best": IMPROVED, **{f"bc_seed{s}": BC_INIT[s] for s in seeds}}
+    # Missing protected files (e.g. gitignored models/frozen) are recorded as None.
+    before = {k: (sha256(p) if p.is_file() else None) for k, p in protected.items()}
     before_manifest = manifest(models_root)
     results_root.mkdir(parents=True, exist_ok=True)
     summary = {
@@ -156,7 +161,7 @@ def main() -> None:
             raise SystemExit("A run failed; see stdout.log files")
 
     summary["total_wall_s"] = time.time() - t_all
-    summary["protected_after"] = {k: sha256(p) for k, p in protected.items()}
+    summary["protected_after"] = {k: (sha256(p) if p.is_file() else None) for k, p in protected.items()}
     summary["protected_unchanged"] = before == summary["protected_after"]
     summary["preexisting_model_files_unchanged"] = before_manifest == manifest(models_root)
     (results_root / "run_summary.json").write_text(json.dumps(summary, indent=2))

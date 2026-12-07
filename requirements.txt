@@ -7,4 +7,5 @@ stable-baselines3>=2.0
 pygame-ce>=2.5
 tensorboard>=2.14
 matplotlib>=3.7
+scipy>=1.10
 pytest>=7.4
